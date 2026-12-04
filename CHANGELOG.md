@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Android
+
+#### Fixed
+
+- `blockScreenCapture`, `blockScreenControl`, `blockOverlayWindows`, `startOngoingCallDetection` and the `is…Blocked` methods no longer reject with "activity is null" when called before the Activity is resumed (for example from a mount effect in `App.tsx` during app start). The call waits for the Activity and is applied before its first frame is shown; previously the screen stayed unprotected for the whole session
+
 ## [6.1.0] - 2026-11-20
 
 - Android SDK version: 20.0.1

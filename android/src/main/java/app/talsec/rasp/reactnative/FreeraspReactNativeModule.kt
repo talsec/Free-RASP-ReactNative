@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Build
 import android.os.Handler
-import android.os.HandlerThread
 import android.os.Looper
 import app.talsec.rasp.security.api.ExternalIdResult
 import app.talsec.rasp.security.api.SuspiciousAppInfo
@@ -38,6 +37,10 @@ import app.talsec.rasp.reactnative.utils.getStringThrowing
 import app.talsec.rasp.reactnative.utils.toEncodedWritableArray
 import app.talsec.rasp.reactnative.utils.toSuspiciousAppDetectionConfig
 import java.lang.ref.WeakReference
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.atomic.AtomicInteger
 
 class FreeraspReactNativeModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
@@ -66,7 +69,7 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
     }
 
     override fun onHostDestroy() {
-      backgroundHandlerThread.quitSafely()
+      // Nothing to release: backgroundExecutor lives as long as the process
     }
   }
 
@@ -215,10 +218,13 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun getAppIcon(packageName: String, promise: Promise) {
-    // Perform the app icon encoding on a background thread
-    backgroundHandler.post {
-      val encodedData = Utils.getAppIconAsBase64String(reactContext, packageName)
-      mainHandler.post { promise.resolve(encodedData) }
+    // Perform the app icon encoding on a background thread; a Promise can be settled from any thread
+    backgroundExecutor.execute {
+      try {
+        promise.resolve(Utils.getAppIconAsBase64String(reactContext, packageName))
+      } catch (e: Exception) {
+        promise.reject("NativePluginError", "Error in getAppIcon: ${e.message}")
+      }
     }
   }
 
@@ -464,8 +470,17 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
   companion object {
     const val NAME = "FreeraspReactNative"
 
-    private val backgroundHandlerThread = HandlerThread("BackgroundThread").apply { start() }
-    private val backgroundHandler = Handler(backgroundHandlerThread.looper)
+    /**
+     * Encodes app icons and malware detections. The executor lives as long as the process and is
+     * never shut down, because the activity (and the React context) can be recreated in the same
+     * process. Idle threads end after 60 seconds; they are daemon threads.
+     */
+    private val backgroundExecutor: ExecutorService = Executors.newCachedThreadPool(object : ThreadFactory {
+      private val count = AtomicInteger()
+
+      override fun newThread(runnable: Runnable): Thread =
+        Thread(runnable, "TalsecPlugin-${count.incrementAndGet()}").apply { isDaemon = true }
+    })
     private val mainHandler = Handler(Looper.getMainLooper())
 
     internal var talsecStarted = false
@@ -484,7 +499,7 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
     }
 
     override fun malwareDetected(suspiciousApps: MutableList<SuspiciousAppInfo>) {
-      backgroundHandler.post {
+      backgroundExecutor.execute {
         val encodedSuspiciousApps = suspiciousApps.toEncodedWritableArray(reactContext)
         mainHandler.post {
           val params = Arguments.createMap()

@@ -42,8 +42,14 @@ import java.lang.ref.WeakReference
 class FreeraspReactNativeModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
 
+  private class PendingActivityAction(val promise: Promise, val action: (Activity) -> Unit)
+
+  // Calls that arrived before an activity was attached, accessed only on the UI thread
+  private val pendingActivityActions = mutableListOf<PendingActivityAction>()
+
   private val lifecycleListener = object : LifecycleEventListener {
     override fun onHostResume() {
+      reactContext.currentActivity?.let { runPendingActivityActions(it) }
       ThreatDispatcher.onResume()
       ExecutionStateDispatcher.onResume()
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -68,6 +74,41 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
     override fun onHostDestroy() {
       backgroundHandlerThread.quitSafely()
     }
+  }
+
+  /**
+   * Runs [action] with the current activity on the UI thread. React Native attaches the activity
+   * in onResume, but the JS app starts rendering in onCreate, so a call from a mount effect can
+   * arrive before any activity is attached. Such a call waits for the next onHostResume, which
+   * still runs before the window shows its first frame.
+   */
+  private fun withActivity(promise: Promise, action: (Activity) -> Unit) {
+    runOnUiThread {
+      val activity = reactContext.currentActivity
+      if (activity != null) {
+        action(activity)
+      } else {
+        pendingActivityActions.add(PendingActivityAction(promise, action))
+      }
+    }
+  }
+
+  private fun runPendingActivityActions(activity: Activity) {
+    while (pendingActivityActions.isNotEmpty()) {
+      pendingActivityActions.removeAt(0).action(activity)
+    }
+  }
+
+  override fun invalidate() {
+    runOnUiThread {
+      pendingActivityActions.forEach {
+        it.promise.reject(
+          "NativePluginError", "React context invalidated before an activity was attached."
+        )
+      }
+      pendingActivityActions.clear()
+    }
+    super.invalidate()
   }
 
   override fun getName(): String {
@@ -228,14 +269,7 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun blockScreenCapture(enable: Boolean, promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot block screen capture, activity is null."
-      )
-      return
-    }
-
-    runOnUiThread {
+    withActivity(promise) { activity ->
       try {
         Talsec.blockScreenCapture(activity, enable)
         promise.resolve("Screen capture is now ${if (enable) "Blocked" else "Enabled"}.")
@@ -251,18 +285,13 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun isScreenCaptureBlocked(promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot check screen capture state, activity is null."
-      )
-      return
-    }
-
-    try {
-      val isBlocked = Talsec.isScreenCaptureBlocked(activity)
-      promise.resolve(isBlocked)
-    } catch (e: Exception) {
-      promise.reject("NativePluginError", "Error in isScreenCaptureBlocked: ${e.message}")
+    withActivity(promise) { activity ->
+      try {
+        val isBlocked = Talsec.isScreenCaptureBlocked(activity)
+        promise.resolve(isBlocked)
+      } catch (e: Exception) {
+        promise.reject("NativePluginError", "Error in isScreenCaptureBlocked: ${e.message}")
+      }
     }
   }
 
@@ -272,14 +301,7 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun blockScreenControl(enable: Boolean, promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot block screen control, activity is null."
-      )
-      return
-    }
-
-    runOnUiThread {
+    withActivity(promise) { activity ->
       try {
         Talsec.blockScreenControl(activity, enable)
         promise.resolve("Screen control is now ${if (enable) "Blocked" else "Enabled"}.")
@@ -295,17 +317,12 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun isScreenControlBlocked(promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot check screen control state, activity is null."
-      )
-      return
-    }
-
-    try {
-      promise.resolve(Talsec.isScreenControlBlocked(activity))
-    } catch (e: Exception) {
-      promise.reject("NativePluginError", "Error in isScreenControlBlocked: ${e.message}")
+    withActivity(promise) { activity ->
+      try {
+        promise.resolve(Talsec.isScreenControlBlocked(activity))
+      } catch (e: Exception) {
+        promise.reject("NativePluginError", "Error in isScreenControlBlocked: ${e.message}")
+      }
     }
   }
 
@@ -320,19 +337,12 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
   @SuppressLint("MissingPermission")
   @ReactMethod
   fun blockOverlayWindows(enable: Boolean, promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot block overlay windows, activity is null."
-      )
-      return
-    }
-
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
       promise.resolve(false)
       return
     }
 
-    runOnUiThread {
+    withActivity(promise) { activity ->
       try {
         promise.resolve(Talsec.blockOverlayWindows(activity, enable))
       } catch (e: Exception) {
@@ -347,17 +357,12 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun isOverlayWindowsBlocked(promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot check overlay windows state, activity is null."
-      )
-      return
-    }
-
-    try {
-      promise.resolve(Talsec.isOverlayWindowsBlocked(activity))
-    } catch (e: Exception) {
-      promise.reject("NativePluginError", "Error in isOverlayWindowsBlocked: ${e.message}")
+    withActivity(promise) { activity ->
+      try {
+        promise.resolve(Talsec.isOverlayWindowsBlocked(activity))
+      } catch (e: Exception) {
+        promise.reject("NativePluginError", "Error in isOverlayWindowsBlocked: ${e.message}")
+      }
     }
   }
 
@@ -366,22 +371,17 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
    */
   @ReactMethod
   fun startOngoingCallDetection(promise: Promise) {
-    val activity = reactContext.currentActivity ?: run {
-      promise.reject(
-        "NativePluginError", "Cannot start ongoing call detection, activity is null."
-      )
-      return
-    }
-
-    try {
-      if (ongoingCallActivity?.get() !== activity) {
-        stopOngoingCallDetectionInternal()
-        Talsec.startOngoingCallDetection(activity)
-        ongoingCallActivity = WeakReference(activity)
+    withActivity(promise) { activity ->
+      try {
+        if (ongoingCallActivity?.get() !== activity) {
+          stopOngoingCallDetectionInternal()
+          Talsec.startOngoingCallDetection(activity)
+          ongoingCallActivity = WeakReference(activity)
+        }
+        promise.resolve("Ongoing call detection started.")
+      } catch (e: Exception) {
+        promise.reject("NativePluginError", "Error in startOngoingCallDetection: ${e.message}")
       }
-      promise.resolve("Ongoing call detection started.")
-    } catch (e: Exception) {
-      promise.reject("NativePluginError", "Error in startOngoingCallDetection: ${e.message}")
     }
   }
 

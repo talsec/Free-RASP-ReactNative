@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### React Native
+
+#### Fixed
+
+- Declared `buffer` as a dependency. The plugin imports it, but relied on the app's dependency tree to provide it, so bundling failed with "Unable to resolve module buffer" in apps without it (for example Expo SDK 56)
+
 ### Android
 
 #### Fixed

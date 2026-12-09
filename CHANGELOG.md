@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Fixed
 
 - `blockScreenCapture`, `blockScreenControl`, `blockOverlayWindows`, `startOngoingCallDetection` and the `is…Blocked` methods no longer reject with "activity is null" when called before the Activity is resumed (for example from a mount effect in `App.tsx` during app start). The call waits for the Activity and is applied before its first frame is shown; previously the screen stayed unprotected for the whole session
+- Fixed `getAppIcon` never resolving and malware detections not reaching JavaScript after the app's activity was recreated
 
 ## [6.1.0] - 2026-11-20
 

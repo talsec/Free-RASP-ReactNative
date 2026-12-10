@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### React Native
 
+#### Added
+
+- `decryptPackedData()` to decrypt data protected by an app-bound key (Android only). The input and the result are base64-encoded, and it rejects with a `TalsecError` with the new `packed-data-failure` code
+
 #### Fixed
 
 - Declared `buffer` as a dependency. The plugin imports it, but relied on the app's dependency tree to provide it, so bundling failed with "Unable to resolve module buffer" in apps without it (for example Expo SDK 56)

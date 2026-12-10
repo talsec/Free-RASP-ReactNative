@@ -150,3 +150,22 @@ export const getAppIcon = (packageName: string): Promise<string> => {
     FreeraspReactNative.getAppIcon(packageName)
   );
 };
+
+/**
+ * Android only. Decrypts data protected by a key bound to the app. The key
+ * lives inside the freeRASP SDK. It can be called before freeRASP is started.
+ *
+ * @param data base64-encoded encrypted data
+ * @returns base64-encoded decrypted data
+ * @throws {@link TalsecError} with the `packed-data-failure` code when the
+ * input is not valid base64 or the SDK fails to decrypt it (invalid data,
+ * failed key decryption or failed authentication)
+ */
+export const decryptPackedData = (data: string): Promise<string> => {
+  if (Platform.OS === 'ios') {
+    return androidOnly('Packed data decryption');
+  }
+  return wrapNative('packed-data-failure', () =>
+    FreeraspReactNative.decryptPackedData(data)
+  );
+};

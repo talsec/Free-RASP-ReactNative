@@ -5,7 +5,9 @@ import android.app.Activity
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import app.talsec.rasp.security.api.ExternalIdResult
+import app.talsec.rasp.security.api.PackedDataResult
 import app.talsec.rasp.security.api.SuspiciousAppInfo
 import app.talsec.rasp.security.api.Talsec
 import app.talsec.rasp.security.api.TalsecConfig
@@ -444,6 +446,39 @@ class FreeraspReactNativeModule(private val reactContext: ReactApplicationContex
       promise.reject(
         "NativePluginError",
         "Error during storeExternalId operation in Talsec Native Plugin"
+      )
+    }
+  }
+
+  /**
+   * Method decrypts data protected by a key bound to the app. It does not need a context and can be
+   * called before [talsecStart].
+   * @param data base64-encoded encrypted data
+   * @return base64-encoded decrypted data
+   */
+  @ReactMethod
+  fun decryptPackedData(data: String, promise: Promise) {
+    val encrypted = try {
+      Base64.decode(data, Base64.DEFAULT)
+    } catch (e: IllegalArgumentException) {
+      promise.reject("PackedDataError", "Packed data is not a valid base64 string")
+      return
+    }
+
+    try {
+      when (val result = Talsec.decryptPackedData(encrypted)) {
+        is PackedDataResult.Success -> {
+          promise.resolve(Base64.encodeToString(result.data, Base64.NO_WRAP))
+        }
+
+        is PackedDataResult.Error -> {
+          promise.reject("PackedDataError", result.errorMsg)
+        }
+      }
+    } catch (e: Exception) {
+      promise.reject(
+        "NativePluginError",
+        "Error during decryptPackedData operation in Talsec Native Plugin"
       )
     }
   }

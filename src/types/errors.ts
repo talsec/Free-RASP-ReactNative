@@ -6,13 +6,15 @@
  * - `configuration-exception` - the configuration is invalid
  * - `external-id-failure` - storing or removing the external ID failed
  * - `malware-failure` - a malware-detection call failed
+ * - `packed-data-failure` - decrypting packed data failed
  */
 export type TalsecErrorCode =
   | 'talsec-failure'
   | 'unsupported-platform'
   | 'configuration-exception'
   | 'external-id-failure'
-  | 'malware-failure';
+  | 'malware-failure'
+  | 'packed-data-failure';
 
 /**
  * The only error freeRASP methods reject with.

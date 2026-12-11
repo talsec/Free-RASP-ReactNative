@@ -27,6 +27,7 @@ import {
   type SuspiciousAppInfo,
   storeExternalId,
   removeExternalId,
+  decryptPackedData,
 } from 'freerasp-react-native';
 import {
   ALERT_TYPE,
@@ -189,6 +190,26 @@ export const DemoApp: React.FC<{
     }
   };
 
+  // A valid packed blob is produced by the backend. This demo sends a few
+  // arbitrary bytes (base64-encoded), so the SDK rejects them and the error
+  // code and message are shown.
+  const handleDecryptPackedData = async () => {
+    try {
+      const decrypted = await decryptPackedData('AAECAwQFBgcICQoLDA0ODw==');
+      Toast.show({
+        type: ALERT_TYPE.SUCCESS,
+        title: 'Packed data decrypted',
+        textBody: decrypted,
+      });
+    } catch (error: any) {
+      Toast.show({
+        type: ALERT_TYPE.WARNING,
+        title: `Packed data not decrypted (${error?.code})`,
+        textBody: error?.message,
+      });
+    }
+  };
+
   const handleModalDismiss = () => {
     setModalVisible(false);
   };
@@ -275,6 +296,18 @@ export const DemoApp: React.FC<{
                     'Block Overlays',
                     'Enable Overlays'
                   )}
+                </HStack>
+              )}
+              {Platform.OS === 'android' && (
+                <HStack
+                  style={{ justifyContent: 'space-evenly', paddingTop: 10 }}>
+                  <TouchableOpacity
+                    onPress={handleDecryptPackedData}
+                    style={styles.button}>
+                    <Text style={[styles.buttonText, { color: 'black' }]}>
+                      Decrypt Packed Data
+                    </Text>
+                  </TouchableOpacity>
                 </HStack>
               )}
               <Text style={styles.titleText}>RASP Execution State:</Text>

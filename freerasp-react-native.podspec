@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
   s.license      = package["license"]
   s.authors      = package["author"]
 
-  s.platforms    = { :ios => "11.0" }
+  s.platforms    = { :ios => "15.0" }
   s.source       = { :git => "https://github.com/talsec/freerasp-react-native.git", :tag => "#{s.version}" }
 
   spm_requested = ENV['FREERASP_USE_SPM'] == '1'
@@ -31,7 +31,7 @@ Pod::Spec.new do |s|
   ]
 
   if use_spm
-    s.ios.deployment_target = '13.0'
+    s.ios.deployment_target = '15.0'
     spm_dependency(s,
       url: talsec_spm_path,
       requirement: {},

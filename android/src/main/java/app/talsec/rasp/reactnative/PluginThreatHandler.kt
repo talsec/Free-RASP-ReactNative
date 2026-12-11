@@ -45,8 +45,8 @@ internal object PluginThreatHandler {
       ThreatDispatcher.dispatchThreat(ThreatEvent.ObfuscationIssues)
     }
 
-    override fun onMalware(packageInfo: List<SuspiciousAppInfo>) {
-      ThreatDispatcher.dispatchMalware(packageInfo.toMutableList())
+    override fun onMalware(suspiciousApps: List<SuspiciousAppInfo>) {
+      ThreatDispatcher.dispatchMalware(suspiciousApps.toMutableList())
     }
 
     override fun onScreenshot() {

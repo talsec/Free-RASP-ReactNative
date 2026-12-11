@@ -5,20 +5,56 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.2.0] - 2026-12-10
+
+- Android SDK version: 20.1.0
+- iOS SDK version: 9.0.3
+
+### Breaking
+
+- The minimum supported iOS version is now 15.0 (previously 13.0), following the iOS SDK
 
 ### React Native
+
+#### Added
+
+- `decryptPackedData()` to decrypt data protected by an app-bound key (Android only). The input and the result are base64-encoded, and it rejects with a `TalsecError` with the new `packed-data-failure` code
 
 #### Fixed
 
 - Declared `buffer` as a dependency. The plugin imports it, but relied on the app's dependency tree to provide it, so bundling failed with "Unable to resolve module buffer" in apps without it (for example Expo SDK 56)
+- `blockScreenCapture`, `blockScreenControl`, `blockOverlayWindows`, `startOngoingCallDetection` and the `is…Blocked` methods no longer reject with "activity is null" when called before the Activity is resumed (for example from a mount effect in `App.tsx` during app start). The call waits for the Activity and is applied before its first frame is shown; previously the screen stayed unprotected for the whole session
+- Fixed `getAppIcon` never resolving and malware detections not reaching JavaScript after the app's activity was recreated
 
 ### Android
 
+#### Added
+
+- Added `Talsec.decryptPackedData(data: ByteArray): PackedDataResult`
+
+#### Changed
+
+- `blockScreenControl` on Android 13 and lower now exposes the window as a single empty node
+- Renamed the `onMalware` parameter to `suspiciousApps`
+- Updated the list of revoked attestation keys (2026-12-01)
+- Updated `OpenSSL` dependency to `3.5.10`
+- Updated `curl` dependency to `8.23.0`
+
 #### Fixed
 
-- `blockScreenCapture`, `blockScreenControl`, `blockOverlayWindows`, `startOngoingCallDetection` and the `is…Blocked` methods no longer reject with "activity is null" when called before the Activity is resumed (for example from a mount effect in `App.tsx` during app start). The call waits for the Activity and is applied before its first frame is shown; previously the screen stayed unprotected for the whole session
-- Fixed `getAppIcon` never resolving and malware detections not reaching JavaScript after the app's activity was recreated
+- Fixed dialogs and modals shown above the activity when `blockScreenControl` and `blockScreenCapture` are enabled
+- Fixed content readability on Android 13 and lower
+- Fixed ANR on Android 14+ when detecting a screenshot
+
+### iOS
+
+#### Breaking
+
+- The minimum supported iOS version is now 15.0 (previously 13.0)
+
+#### Fixed
+
+- Fixed screen recording not being detected on iOS 17 and earlier when the recording was started before the app launched or while the app was in the background
 
 ## [6.1.0] - 2026-11-20
 
